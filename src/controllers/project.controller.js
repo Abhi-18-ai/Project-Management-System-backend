@@ -2,7 +2,6 @@ import Project from "../models/project.model.js";
 import { getCache, setCache, deleteCache } from "../utils/cache.js";
 import ApiError from "../utils/ApiError.js";
 import ApiResponse from "../utils/ApiResponse.js";
-import AsyncHandler from "../utils/AsyncHandler.js";
 import asyncHandler from "../utils/AsyncHandler.js";
 
 // Create a new project
@@ -63,7 +62,7 @@ const getProjects = asyncHandler(async (req, res) => {
 });
 
 //GET /api/v1/projects/:projectId
-const getProject = AsyncHandler(async (req, res) => {
+const getProject = asyncHandler(async (req, res) => {
   res
     .status(200)
     .json(new ApiResponse(200, req.project, "Project fetched successfully"));
@@ -107,7 +106,10 @@ const updateProject = asyncHandler(async (req, res) => {
 
   await req.project.save();
 
-  await deleteCache(`projects:owner:${req.user._id}`);
+  // await deleteCache(`projects:owner:${req.user._id}`);
+  await deleteCache(
+  `projects:owner:${req.project.owner.toString()}`
+);
 
   res
     .status(200)
@@ -116,8 +118,11 @@ const updateProject = asyncHandler(async (req, res) => {
 
 //delete project
 const deleteProject = asyncHandler(async (req, res) => {
+  const ownerId = req.project.owner.toString();
   await req.project.deleteOne();
-  await deleteCache(`projects:owner:${req.user._id}`);
+  // await deleteCache(`projects:owner:${req.user._id}`);
+  
+  await deleteCache(`projects:owner:${ownerId}`);
   res
     .status(200)
     .json(new ApiResponse(200, null, "Project deleted successfully"));

@@ -10,6 +10,8 @@ import AsyncHandler from "../utils/AsyncHandler.js";
 import logActivity from "../services/activityLog.service.js";
 import createNotification from "../services/notification.service.js";
 
+
+
 const createTask = AsyncHandler(async (req, res) => {
   const { projectId } = req.params;
   const { title, description, assignedTo, status, priority, dueDate } =
@@ -325,6 +327,21 @@ const updateTask = AsyncHandler(async (req, res) => {
     throw new ApiError(404, "Task not found in this project");
   }
 
+
+// Capture original values before updating the task
+const oldValues = {
+  title: task.title,
+  description: task.description,
+  status: task.status,
+  priority: task.priority,
+  assignedTo: task.assignedTo
+    ? task.assignedTo.toString()
+    : null,
+  dueDate: task.dueDate
+    ? new Date(task.dueDate)
+    : null,
+};
+
   // Validate allowed fields
   const allowedFields = [
     "title",
@@ -444,31 +461,48 @@ const updateTask = AsyncHandler(async (req, res) => {
       task.assignedTo = assignedTo;
     }
   }
+ 
+// Compare old and new values
+const changes = {};
 
-  // Validate due date
-  if (req.body.dueDate !== undefined) {
-    const dueDate = req.body.dueDate;
+const fieldsToTrack = [
+  "title",
+  "description",
+  "status",
+  "priority",
+  "assignedTo",
+  "dueDate",
+];
 
-    if (dueDate === null || dueDate === "") {
-      task.dueDate = null;
-    } else {
-      if (typeof dueDate !== "string" && typeof dueDate !== "number") {
-        throw new ApiError(400, "Invalid due date");
-      }
-
-      const parsedDate = new Date(dueDate);
-
-      if (Number.isNaN(parsedDate.getTime())) {
-        throw new ApiError(400, "Invalid due date");
-      }
-
-      task.dueDate = parsedDate;
-    }
+const normalizeValue = (field, value) => {
+  if (field === "assignedTo") {
+    return value ? value.toString() : null;
   }
 
-  // Save changes
-  await task.save();
-  // Record task update activity
+  if (field === "dueDate") {
+    return value ? new Date(value).toISOString() : null;
+  }
+
+  return value ?? null;
+};
+
+for (const field of fieldsToTrack) {
+  const oldValue = normalizeValue(field, oldValues[field]);
+  const newValue = normalizeValue(field, task[field]);
+
+  if (oldValue !== newValue) {
+    changes[field] = {
+      from: oldValue,
+      to: newValue,
+    };
+  }
+}
+
+// Save task changes
+await task.save();
+
+// Record activity only if something actually changed
+if (Object.keys(changes).length > 0) {
   await logActivity({
     projectId: project._id,
     actorId: req.user._id,
@@ -477,18 +511,55 @@ const updateTask = AsyncHandler(async (req, res) => {
     targetId: task._id,
     details: {
       title: task.title,
-      updatedFields: Object.keys(req.body).filter((field) =>
-        [
-          "title",
-          "description",
-          "status",
-          "priority",
-          "assignedTo",
-          "dueDate",
-        ].includes(field),
-      ),
+      changes,
     },
   });
+}
+
+  // Validate due date
+  // if (req.body.dueDate !== undefined) {
+  //   const dueDate = req.body.dueDate;
+
+  //   if (dueDate === null || dueDate === "") {
+  //     task.dueDate = null;
+  //   } else {
+  //     if (typeof dueDate !== "string" && typeof dueDate !== "number") {
+  //       throw new ApiError(400, "Invalid due date");
+  //     }
+
+  //     const parsedDate = new Date(dueDate);
+
+  //     if (Number.isNaN(parsedDate.getTime())) {
+  //       throw new ApiError(400, "Invalid due date");
+  //     }
+
+  //     task.dueDate = parsedDate;
+  //   }
+  // }
+
+  // // Save changes
+  // await task.save();
+  // // Record task update activity
+  // await logActivity({
+  //   projectId: project._id,
+  //   actorId: req.user._id,
+  //   action: "task_updated",
+  //   targetType: "task",
+  //   targetId: task._id,
+  //   details: {
+  //     title: task.title,
+  //     updatedFields: Object.keys(req.body).filter((field) =>
+  //       [
+  //         "title",
+  //         "description",
+  //         "status",
+  //         "priority",
+  //         "assignedTo",
+  //         "dueDate",
+  //       ].includes(field),
+  //     ),
+  //   },
+  // });
   //  Return updated task
   const updatedTask = await Task.findById(task._id)
     .populate("assignedTo", "username email avatar")

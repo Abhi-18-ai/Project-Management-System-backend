@@ -10,6 +10,7 @@ import { rateLimit } from "express-rate-limit";
 import authRoutes from "./routes/auth.route.js";
 
 const app = express();
+app.set("trust proxy", 1);
 const router = express.Router();
 
 app.use(helmet()); // Set security-related HTTP headers

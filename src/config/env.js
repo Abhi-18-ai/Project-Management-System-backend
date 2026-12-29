@@ -7,7 +7,7 @@ const env = {
   port: process.env.PORT || 5000,
 
   mongoUri: process.env.MONGODB_URI,
-  redisUrl: process.env.REDIS_URL || "redis://127.0.0.1:6379",
+  redisUrl: process.env.REDIS_URL || "redis://localhost:6379",
   clientUrl: process.env.CLIENT_URL || "http://localhost:3000",
 
   basicRoute: process.env.BASIC_ROUTE || "/api/v1",

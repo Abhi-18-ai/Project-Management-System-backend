@@ -18,6 +18,8 @@ import {
   createRefreshTokenRecord,
   revokeTokenFamily,
 } from "../services/refreshToken.service.js";
+import { sendResetEmail } from "../services/email.service.js";
+
 
 const register = AsyncHandler(async (req, res) => {
   const { username, email, password } = req.body;
@@ -330,7 +332,7 @@ const forgotPassword = AsyncHandler(async (req, res) => {
     email: normalizedEmail,
   });
   if (!user) {
-    throw new ApiError(404, "User not found");
+  return res.status(200).json(new ApiResponse(200, null, "If this email exists, a reset link has been sent"));
   }
   // Generate random token
   const resetToken = crypto.randomBytes(32).toString("hex");
@@ -349,7 +351,8 @@ const forgotPassword = AsyncHandler(async (req, res) => {
   await user.save();
 
   // development testing
-  console.log("PASSWORD RESET TOKEN:", resetToken);
+  // console.log("PASSWORD RESET TOKEN:", resetToken);
+  await sendResetEmail(user.email, resetToken);
 
   res
     .status(200)

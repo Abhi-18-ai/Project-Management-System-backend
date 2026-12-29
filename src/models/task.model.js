@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const taskSchema = new mongoose.Schema(
@@ -14,10 +13,7 @@ const taskSchema = new mongoose.Schema(
     description: {
       type: String,
       trim: true,
-      maxlength: [
-        2000,
-        "Task description cannot exceed 2000 characters",
-      ],
+      maxlength: [2000, "Task description cannot exceed 2000 characters"],
       default: "",
     },
 
@@ -39,10 +35,15 @@ const taskSchema = new mongoose.Schema(
       ref: "User",
       required: [true, "Task creator is required"],
     },
-
+    team: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Team",
+      default: null,
+      index: true,
+    },
     status: {
       type: String,
-      enum: ["todo", "in_progress", "completed"],
+      enum: ["todo", "in_progress", "review", "completed"],
       default: "todo",
     },
 
@@ -59,7 +60,7 @@ const taskSchema = new mongoose.Schema(
   },
   {
     timestamps: true,
-  }
+  },
 );
 
 // Efficiently fetch tasks belonging to a project.

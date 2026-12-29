@@ -10,6 +10,8 @@ import ApiResponse from "../utils/ApiResponse.js";
 import asyncHandler from "../utils/AsyncHandler.js";
 import logActivity from "../services/activityLog.service.js";
 import createNotification from "../services/notification.service.js";
+import ActivityLog from "../models/activityLog.model.js";
+
 
 const checkProjectAccess = async (project, userId) => {
   const isOwner = project.owner.toString() === userId.toString();
@@ -90,18 +92,47 @@ const createComment = asyncHandler(async (req, res) => {
     },
   });
   // Notify the task assignee about the new comment
-  if (task.assignedTo) {
-    await createNotification({
-      recipientId: task.assignedTo,
-      actorId: req.user._id,
-      projectId: project._id,
-      type: "comment_added",
-      title: "New comment on your task",
-      message: `A new comment was added to "${task.title}".`,
-      resourceType: "comment",
-      resourceId: comment._id,
-    });
-  }
+  // if (task.assignedTo) {
+  //   await createNotification({
+  //     recipientId: task.assignedTo,
+  //     actorId: req.user._id,
+  //     projectId: project._id,
+  //     type: "comment_added",
+  //     title: "New comment on your task",
+  //     message: `A new comment was added to "${task.title}".`,
+  //     resourceType: "task",
+  //     resourceId: task._id,
+  //   });
+  // }
+
+  // Notify everyone involved in this task
+const [updaters, commenters, members] = await Promise.all([
+  ActivityLog.find({ targetType: "task", targetId: task._id }).distinct("actor"),
+  Comment.find({ task: task._id }).distinct("author"),
+  ProjectMember.find({ project: project._id }).distinct("user"),
+]);
+
+// only people who still have access to the project
+const allowed = new Set([project.owner, ...members].map(String));
+const recipients = new Set(
+  [task.assignedTo, task.createdBy, ...updaters, ...commenters]
+    .filter(Boolean)
+    .map(String)
+    .filter((id) => allowed.has(id)),
+);
+
+for (const recipientId of recipients) {
+  await createNotification({
+    recipientId,
+    actorId: req.user._id,   // khud ko notification nahi jaata
+    projectId: project._id,
+    type: "comment_added",
+    title: "New comment on a task",
+    message: `New comment on "${task.title}": ${content.trim().slice(0, 80)}`,
+    resourceType: "task",
+    resourceId: task._id,
+  });
+}
   const populatedComment = await Comment.findById(comment._id).populate(
     "author",
     "username email avatar",

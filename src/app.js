@@ -6,8 +6,8 @@ import morgan from "morgan";
 import env from "./config/env.js";
 import ErrorHandler from "./middlewares/ErrorHandler.middleware.js";
 import notFound from "./middlewares/notFound.middleware.js";
-
-
+import { rateLimit } from "express-rate-limit";
+import authRoutes from "./routes/auth.route.js";
 
 const app = express();
 const router = express.Router();
@@ -29,10 +29,26 @@ app.use(express.urlencoded({ extended: true }));
 import healthcheck from "./routes/healthcheck.route.js";
 app.use(env.basicRoute, healthcheck);
 
-//auth routes
-import authRoutes from "./routes/auth.route.js";
-app.use(env.basicRoute + "/auth", authRoutes);
+// Rate limiting middleware to limit the number of requests from a single IP address
+const limiter = (limit) =>
+  rateLimit({
+    windowMs: 10 * 60 * 1000, // 10 minutes
+    limit,
+    standardHeaders: "draft-8",
+    legacyHeaders: false,
+    message: { success: false, message: "Too many attempts. Try again in 10 minutes." },
+  });
+// auth routes
+app.use(env.basicRoute + "/auth/login", limiter(10));
+app.use(env.basicRoute + "/auth/register", limiter(10));
+app.use(env.basicRoute + "/auth/forgot-password", limiter(5));
+app.use(env.basicRoute + "/auth/reset-password", limiter(5));
+app.use(env.basicRoute + "/auth", authRoutes);       
+app.use(env.basicRoute + "/teams", teamRoutes)
 
+
+// permission routes
+app.use(env.basicRoute + "/projects/:projectId", authenticate, teamGate);
 //project routes
 import projectRoutes from "./routes/project.route.js";
 app.use(env.basicRoute + "/projects", projectRoutes);
@@ -56,6 +72,13 @@ app.use(env.basicRoute + "/projects", activityLogRoutes);
 //notification routes
 import notificationRoutes from "./routes/notification.route.js";
 app.use(env.basicRoute + "/notifications", notificationRoutes);
+
+//team routes
+import authenticate from "./middlewares/authenticate.js";
+import teamGate from "./middlewares/teamGate.middleware.js";
+import teamRoutes from "./routes/team.route.js";
+app.use(env.basicRoute + "/teams", teamRoutes);
+app.use(env.basicRoute + "/projects/:projectId", authenticate, teamGate);
 
 app.use(notFound); // Handle requests to routes that are not found
 app.use(ErrorHandler); // Handle errors globally

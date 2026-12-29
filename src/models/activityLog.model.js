@@ -7,6 +7,7 @@ const activityLogSchema = new mongoose.Schema({
     required: true,
     index: true,
   },
+
   actor: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "User",
@@ -35,10 +36,10 @@ const activityLogSchema = new mongoose.Schema({
       type: mongoose.Schema.Types.ObjectId,
       required: true,
     },
-    details:{
-        type: mongoose.Schema.Types.ObjectId,
-        default: {},   // Additional details about the action, stored as a JSON object
-    },
+    details: {
+    type: mongoose.Schema.Types.Mixed,
+    default: {},
+},
 
     
 }, {timestamps: true});

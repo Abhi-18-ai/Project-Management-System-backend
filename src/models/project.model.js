@@ -23,7 +23,7 @@ const projectSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
-
+    team: { type: mongoose.Schema.Types.ObjectId, ref: "Team", default: null, index: true },
     status: {
       type: String,
       enum: ["active", "completed", "archived"],

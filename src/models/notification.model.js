@@ -18,12 +18,12 @@ const notificationSchema = new mongoose.Schema(
     project: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Project",
-      required: true,
+      required: null,
     },
 
     type: {
       type: String,
-      enum: ["task_assigned", "comment_added", "member_added"],
+      enum: ["task_assigned", "comment_added", "member_added", "member_removed", "permission_updated"],
       required: true,
     },
 
@@ -41,7 +41,7 @@ const notificationSchema = new mongoose.Schema(
 
     resourceType: {
       type: String,
-      enum: ["task", "comment", "project"],
+      enum: ["task", "comment", "project", "team"],
       required: true,
     },
 

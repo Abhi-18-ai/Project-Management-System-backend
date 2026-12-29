@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import authenticate from "../middlewares/authenticate.js";
 import {
@@ -8,7 +9,7 @@ import {
   logout,
   logoutAllDevices,
   forgotPassword,
-  resetPassword
+  resetPassword,
 } from "../controllers/auth.controller.js";
 
 const router = Router();
@@ -20,6 +21,7 @@ router.get("/me", authenticate, getMe);
 router.post("/logout", logout);
 router.post("/logout-all", authenticate, logoutAllDevices);
 router.post("/forgot-password", forgotPassword);
-router.post("/reset-password/:token",resetPassword)
+router.post("/reset-password/:token", resetPassword);
+
 
 export default router;

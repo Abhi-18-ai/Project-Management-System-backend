@@ -52,13 +52,13 @@ const addProjectMember = AsyncHandler(async (req, res) => {
     targetId: projectMember._id,
     details: {
       userId: user._id,
-      username: user.username,
-      role: membership.role,
+      role: projectMember.role
+      ,
     },
   });
   res
     .status(201)
-    .json(
+    .json(  
       new ApiResponse(201, projectMember, "Project member added successfully"),
     );
 });

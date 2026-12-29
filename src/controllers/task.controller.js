@@ -10,8 +10,6 @@ import AsyncHandler from "../utils/AsyncHandler.js";
 import logActivity from "../services/activityLog.service.js";
 import createNotification from "../services/notification.service.js";
 
-
-
 const createTask = AsyncHandler(async (req, res) => {
   const { projectId } = req.params;
   const { title, description, assignedTo, status, priority, dueDate } =
@@ -327,20 +325,15 @@ const updateTask = AsyncHandler(async (req, res) => {
     throw new ApiError(404, "Task not found in this project");
   }
 
-
-// Capture original values before updating the task
-const oldValues = {
-  title: task.title,
-  description: task.description,
-  status: task.status,
-  priority: task.priority,
-  assignedTo: task.assignedTo
-    ? task.assignedTo.toString()
-    : null,
-  dueDate: task.dueDate
-    ? new Date(task.dueDate)
-    : null,
-};
+  // Capture original values before updating the task
+  const oldValues = {
+    title: task.title,
+    description: task.description,
+    status: task.status,
+    priority: task.priority,
+    assignedTo: task.assignedTo ? task.assignedTo.toString() : null,
+    dueDate: task.dueDate ? new Date(task.dueDate) : null,
+  };
 
   // Validate allowed fields
   const allowedFields = [
@@ -393,7 +386,7 @@ const oldValues = {
 
   //  Validate status
   if (req.body.status !== undefined) {
-    const allowedStatuses = ["todo", "in_progress", "completed"];
+    const allowedStatuses = ["todo", "in_progress", "review", "completed"];
 
     if (!allowedStatuses.includes(req.body.status)) {
       throw new ApiError(400, "Invalid task status");
@@ -412,6 +405,13 @@ const oldValues = {
 
     task.priority = req.body.priority;
   }
+  if (req.body.dueDate !== undefined) {
+  const value = req.body.dueDate ? new Date(req.body.dueDate) : null;
+  if (value && Number.isNaN(value.getTime())) {
+    throw new ApiError(400, "Invalid due date");
+  }
+  task.dueDate = value;
+}
   //  Validate assignment permissions
   if (req.body.assignedTo !== undefined) {
     const isOwner = project.owner.toString() === req.user._id.toString();
@@ -461,60 +461,60 @@ const oldValues = {
       task.assignedTo = assignedTo;
     }
   }
- 
-// Compare old and new values
-const changes = {};
 
-const fieldsToTrack = [
-  "title",
-  "description",
-  "status",
-  "priority",
-  "assignedTo",
-  "dueDate",
-];
+  // Compare old and new values
+  const changes = {};
 
-const normalizeValue = (field, value) => {
-  if (field === "assignedTo") {
-    return value ? value.toString() : null;
+  const fieldsToTrack = [
+    "title",
+    "description",
+    "status",
+    "priority",
+    "assignedTo",
+    "dueDate",
+  ];
+
+  const normalizeValue = (field, value) => {
+    if (field === "assignedTo") {
+      return value ? value.toString() : null;
+    }
+
+    if (field === "dueDate") {
+      return value ? new Date(value).toISOString() : null;
+    }
+
+    return value ?? null;
+  };
+
+  for (const field of fieldsToTrack) {
+    const oldValue = normalizeValue(field, oldValues[field]);
+    const newValue = normalizeValue(field, task[field]);
+
+    if (oldValue !== newValue) {
+      changes[field] = {
+        from: oldValue,
+        to: newValue,
+      };
+    }
   }
 
-  if (field === "dueDate") {
-    return value ? new Date(value).toISOString() : null;
+  // Save task changes
+  await task.save();
+
+  // Record activity only if something actually changed
+  if (Object.keys(changes).length > 0) {
+    await logActivity({
+      projectId: project._id,
+      actorId: req.user._id,
+      action: "task_updated",
+      targetType: "task",
+      targetId: task._id,
+      details: {
+        title: task.title,
+        changes,
+      },
+    });
   }
-
-  return value ?? null;
-};
-
-for (const field of fieldsToTrack) {
-  const oldValue = normalizeValue(field, oldValues[field]);
-  const newValue = normalizeValue(field, task[field]);
-
-  if (oldValue !== newValue) {
-    changes[field] = {
-      from: oldValue,
-      to: newValue,
-    };
-  }
-}
-
-// Save task changes
-await task.save();
-
-// Record activity only if something actually changed
-if (Object.keys(changes).length > 0) {
-  await logActivity({
-    projectId: project._id,
-    actorId: req.user._id,
-    action: "task_updated",
-    targetType: "task",
-    targetId: task._id,
-    details: {
-      title: task.title,
-      changes,
-    },
-  });
-}
 
   // Validate due date
   // if (req.body.dueDate !== undefined) {
@@ -623,8 +623,23 @@ const deleteTask = AsyncHandler(async (req, res) => {
     throw new ApiError(404, "Task not found in this project");
   }
 
-  //  Delete task
+  // Delete task
   await task.deleteOne();
+
+  // Create activity log
+  await logActivity({
+    projectId: project._id,
+    actorId: req.user._id,
+    action: "task_deleted",
+    targetType: "task",
+    targetId: task._id,
+    details: {
+      title: task.title,
+      status: task.status,
+      priority: task.priority,
+      assignedTo: task.assignedTo ? task.assignedTo.toString() : null,
+    },
+  });
 
   //  Return response
   res
